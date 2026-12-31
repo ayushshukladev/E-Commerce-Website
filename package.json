@@ -25,6 +25,7 @@
     "build": "cd frontend && npm run build"
   },
   "dependencies": {
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "lucide-react": "^1.97.0"
   }
 }

@@ -5,40 +5,60 @@ const sendEmail = require("../utils/sendEmail");
 // 1. Create Order
 const createOrder = async (req, res) => {
     try {
-        const { items, totalAmount, Address, paymentId } = req.body;
+        const { items, totalAmount, totalPrice, Address, address, paymentId } = req.body;
+        const rawAddress = Address || address;
+        const orderTotal = Number(totalAmount ?? totalPrice ?? 0);
 
-        if (!items || items.length === 0 || !totalAmount || !Address) {
+        if (!items || items.length === 0 || !orderTotal || !rawAddress) {
             return res.status(400).json({
                 message: "No items in the order"
             });
         }
 
+        const normalizedItems = items.map((item) => ({
+            productId: item.productId || item._id || item.id,
+            quantity: Number(item.quantity ?? item.qty ?? 1),
+            price: Number(item.price || 0),
+        }));
+
+        const normalizedAddress = {
+            Fullname: rawAddress.Fullname || rawAddress.fullName || req.user.name,
+            street: rawAddress.street || "",
+            City: rawAddress.City || rawAddress.city || "",
+            Postalcode: rawAddress.Postalcode || rawAddress.postalcode || "",
+            country: rawAddress.country || "India",
+        };
+
         const newOrder = await Order.create({
             user: req.user._id,
-            items,
-            totalPrice: totalAmount,
-            address: Address,
-            paymentId,
+            items: normalizedItems,
+            totalPrice: orderTotal,
+            address: normalizedAddress,
+            paymentId: paymentId || `STUDENT_BYPASS_${Date.now()}`,
         });
 
-        const message = `Dear ${req.user.name},
+        try {
+            const message = `Dear ${req.user.name},
 
 Thank you for your order!
 
 Order Details:
 Order ID: ${newOrder._id}
-Total Amount: $${totalAmount}
+Total Amount: ₹${orderTotal}
 
 We will notify you once your order is shipped.
 
 Best regards,
 NetMart Team`;
 
-        await sendEmail(
-            req.user.email,
-            "Order Confirmation",
-            message
-        );
+            await sendEmail(
+                req.user.email,
+                "Order Confirmation",
+                message
+            );
+        } catch (emailError) {
+            console.error("Order confirmation email failed:", emailError.message);
+        }
 
         res.status(201).json({
             message: "Order created successfully",
@@ -59,7 +79,9 @@ const myorders = async (req, res) => {
     try {
         const orders = await Order.find({
             user: req.user._id
-        }).populate("items.productId", "name price");
+        })
+            .populate("items.productId", "name price imageUrl")
+            .sort({ createdAt: -1 });
 
         res.status(200).json(orders);
 
