@@ -11,7 +11,6 @@ import {
     CreditCard,
     MapPin,
     ShoppingBag,
-    LogIn,
     UserPlus,
     Clock,
     CheckCircle2,

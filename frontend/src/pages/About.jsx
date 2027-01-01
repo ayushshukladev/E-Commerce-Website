@@ -236,7 +236,7 @@ export default function AboutMe() {
           <img
             className="about-avatar"
             src="/my_img.jpg"
-            alt="My Image"
+            alt="Ayush Shukla"
           />
         </div>
 

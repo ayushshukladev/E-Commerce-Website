@@ -63,7 +63,7 @@ function App() {
           <Route path="/admin/add-product" element={<AddProduct />} />
           <Route path="/admin/products" element={<AdminProducts />} />
           <Route
-            path="/admin/edit-products/:id"
+            path="/admin/edit-product/:id"
             element={<EditProduct />}
           />
           <Route path="/admin/Orders" element={<AdminOrders />} />

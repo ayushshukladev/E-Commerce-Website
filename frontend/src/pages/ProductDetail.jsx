@@ -16,7 +16,6 @@ import {
     Package,
     ArrowLeft,
     Heart,
-    Check,
     AlertCircle,
 } from "lucide-react";
 

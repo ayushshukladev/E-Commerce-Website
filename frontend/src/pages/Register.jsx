@@ -48,7 +48,7 @@ const Register = () => {
                 throw new Error(data.message || "Registration failed.");
             }
 
-            login(data);
+            login(data, data.generatedToken);
             navigate("/");
         } catch (err) {
             console.error("Registration Error:", err);

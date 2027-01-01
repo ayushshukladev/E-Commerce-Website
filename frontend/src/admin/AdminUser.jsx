@@ -2,51 +2,104 @@ import React, { useEffect, useState, useContext } from 'react';
 import { AuthContext } from '../context/AuthContext';
 
 const AdminUsers = () => {
-    const { user } = useContext(AuthContext);
+    const { token } = useContext(AuthContext);
     const [users, setUsers] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
 
     useEffect(() => {
         const fetchUsers = async () => {
-            const res = await fetch('/api/auth/users', {
-                headers: { Authorization: `Bearer ${user.token}` }
-            });
-            const data = await res.json();
-            setUsers(Array.isArray(data) ? data : []);
+            if (!token) {
+                setError('No login token found. Please log in again.');
+                setLoading(false);
+                return;
+            }
+
+            try {
+                setLoading(true);
+                setError('');
+
+                const res = await fetch('/api/auth/users', {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.message || `Unable to load users (${res.status}).`);
+                }
+
+                setUsers(Array.isArray(data) ? data : data.users || []);
+            } catch (err) {
+                setUsers([]);
+                setError(err.message || 'Unable to load users.');
+            } finally {
+                setLoading(false);
+            }
         };
+
         fetchUsers();
-    }, [user]);
+    }, [token]);
+
+    const formatDate = (value) => {
+        if (!value) return 'N/A';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime())
+            ? 'N/A'
+            : date.toLocaleDateString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+            });
+    };
 
     return (
         <div style={containerStyle}>
             <h2 style={{ color: '#f97316', marginBottom: '20px' }}>User Directory</h2>
-            <div style={{ overflowX: 'auto' }}>
-                <table style={tableStyle}>
-                    <thead>
-                        <tr style={rowStyle}>
-                            <th style={thStyle}>ID</th>
-                            <th style={thStyle}>NAME</th>
-                            <th style={thStyle}>EMAIL</th>
-                            <th style={thStyle}>ROLE</th>
-                            <th style={thStyle}>JOINED</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {users.map(u => (
-                            <tr key={u._id} style={rowStyle}>
-                                <td style={tdStyle}>{u._id.substring(0, 8)}...</td>
-                                <td style={tdStyle}>{u.name}</td>
-                                <td style={tdStyle}>{u.email}</td>
-                                <td style={tdStyle}>
-                                    <span style={{ background: u.role === 'admin' ? 'rgba(234,88,12,0.2)' : 'rgba(16,185,129,0.2)', color: u.role === 'admin' ? '#f97316' : '#10b981', padding: '4px 8px', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 'bold' }}>
-                                        {u.role.toUpperCase()}
-                                    </span>
-                                </td>
-                                <td style={tdStyle}>{new Date(u.createdAt).toLocaleDateString()}</td>
+            {loading && <p style={{ color: '#a1a1aa' }}>Loading users...</p>}
+            {error && <p role="alert" style={{ color: '#f87171' }}>{error}</p>}
+            {!loading && !error && users.length === 0 && (
+                <p style={{ color: '#a1a1aa' }}>No registered users found.</p>
+            )}
+
+            {!loading && !error && users.length > 0 && (
+                <div style={{ overflowX: 'auto' }}>
+                    <table style={tableStyle}>
+                        <thead>
+                            <tr style={rowStyle}>
+                                <th style={thStyle}>ID</th>
+                                <th style={thStyle}>NAME</th>
+                                <th style={thStyle}>EMAIL</th>
+                                <th style={thStyle}>ROLE</th>
+                                <th style={thStyle}>VERIFIED</th>
+                                <th style={thStyle}>REGISTERED</th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody>
+                            {users.map(u => (
+                                <tr key={u._id} style={rowStyle}>
+                                    <td style={tdStyle}>#{String(u._id || '').slice(-8)}</td>
+                                    <td style={tdStyle}>{u.name || 'N/A'}</td>
+                                    <td style={tdStyle}>{u.email || 'N/A'}</td>
+                                    <td style={tdStyle}>
+                                        <span style={{
+                                            background: u.role === 'admin' ? 'rgba(234,88,12,0.2)' : 'rgba(16,185,129,0.2)',
+                                            color: u.role === 'admin' ? '#f97316' : '#10b981',
+                                            padding: '4px 8px',
+                                            borderRadius: '4px',
+                                            fontSize: '0.85rem',
+                                            fontWeight: 'bold'
+                                        }}>
+                                            {(u.role || 'user').toUpperCase()}
+                                        </span>
+                                    </td>
+                                    <td style={tdStyle}>{u.verified ? 'Yes' : 'No'}</td>
+                                    <td style={tdStyle}>{formatDate(u.createdAt)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
         </div>
     );
 };

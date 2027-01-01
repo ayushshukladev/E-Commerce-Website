@@ -98,7 +98,9 @@ const myorders = async (req, res) => {
 const getOrders = async (req, res) => {
     try {
         const orders = await Order.find({})
-            .populate("user", "name email");
+            .populate("user", "name email")
+            .populate("items.productId", "name price imageUrl")
+            .sort({ createdAt: -1 });
 
         res.status(200).json(orders);
 

@@ -1,78 +1,183 @@
+
 import React, { useEffect, useState, useContext } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
+import '../styles/Admin_product_Mod.css';
 
 const AdminProducts = () => {
-    const { user } = useContext(AuthContext);
-    const [products, setProducts] = useState([]);
+    const { token } = useContext(AuthContext);
 
-    useEffect(() => {
-        const fetchProducts = async () => {
+    const [products, setProducts] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+
+    const fetchProducts = async () => {
+        try {
+            setLoading(true);
             const res = await fetch('/api/products');
+
+            if (!res.ok) {
+                throw new Error('Failed to load products');
+            }
+
             const data = await res.json();
             setProducts(Array.isArray(data) ? data : []);
-        };
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
         fetchProducts();
     }, []);
 
     const handleDelete = async (id) => {
-        if (window.confirm('Are you strictly sure you want to delete this?')) {
+        const confirmed = window.confirm(
+            'Are you sure you want to delete this product?'
+        );
+
+        if (!confirmed) return;
+
+        try {
             const res = await fetch(`/api/products/${id}`, {
                 method: 'DELETE',
-                headers: { Authorization: `Bearer ${user.token}` }
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
             });
-            if (res.ok) {
-                setProducts(products.filter(p => p._id !== id));
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.message || 'Unable to delete product');
             }
+
+            setProducts(prev => prev.filter(p => p._id !== id));
+            alert('Product deleted successfully!');
+        } catch (err) {
+            alert(err.message);
         }
     };
 
+    if (loading) {
+        return <div className="admin-products-loading">Loading products...</div>;
+    }
+
     return (
-        <div style={containerStyle}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                <h2 style={{ color: '#f97316' }}>Manage Products</h2>
-                <Link to="/admin/add-product" className="btn">+ Add Product</Link>
+        <div className="admin-products-page">
+
+            {/* Header */}
+            <div className="admin-products-header">
+                <div>
+                    <span className="admin-products-subtitle">
+                        INVENTORY MANAGEMENT
+                    </span>
+
+                    <h2>Manage Products</h2>
+
+                    <p>
+                        View, edit and manage all your store products.
+                    </p>
+                </div>
+
+                <Link to="/admin/add-product" className="admin-add-product-btn">
+                    + Add Product
+                </Link>
             </div>
 
-            <div style={{ overflowX: 'auto' }}>
-                <table style={tableStyle}>
-                    <thead>
-                        <tr style={rowStyle}>
-                            <th style={thStyle}>ID</th>
-                            <th style={thStyle}>NAME</th>
-                            <th style={thStyle}>PRICE</th>
-                            <th style={thStyle}>CATEGORY</th>
-                            <th style={thStyle}>STOCK</th>
-                            <th style={thStyle}>ACTIONS</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {products.map(product => (
-                            <tr key={product._id} style={rowStyle}>
-                                <td style={tdStyle}>{product._id.substring(0, 8)}...</td>
-                                <td style={tdStyle}>{product.name}</td>
-                                <td style={tdStyle}>₹{product.price.toFixed(2)}</td>
-                                <td style={tdStyle}>{product.category}</td>
-                                <td style={tdStyle}>{product.stock}</td>
-                                <td style={tdStyle}>
-                                    <Link to={`/admin/edit-product/${product._id}`} style={editBtn}>Edit</Link>
-                                    <button onClick={() => handleDelete(product._id)} style={deleteBtn}>Delete</button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+            {error && (
+                <div className="admin-products-error">
+                    {error}
+                    <button onClick={fetchProducts}>Retry</button>
+                </div>
+            )}
+
+            {/* Product count */}
+            <div className="admin-products-count">
+                Total Products: <strong>{products.length}</strong>
             </div>
+
+            {/* Product Gallery */}
+            {products.length === 0 ? (
+                <div className="admin-empty-products">
+                    <h3>No Products Found</h3>
+                    <p>Add your first product to get started.</p>
+                    <Link to="/admin/add-product" className="admin-add-product-btn">
+                        + Add Product
+                    </Link>
+                </div>
+            ) : (
+                <div className="admin-products-grid">
+
+                    {products.map(product => (
+                        <div className="admin-product-card" key={product._id}>
+
+                            {/* Product Image */}
+                            <div className="admin-product-image">
+                                <img
+                                    src={
+                                        product.imageUrl ||
+                                        product.image ||
+                                        '/placeholder.png'
+                                    }
+                                    alt={product.name}
+                                    onError={(e) => {
+                                        e.currentTarget.src = '/placeholder.png';
+                                    }}
+                                />
+                            </div>
+
+                            {/* Product Details */}
+                            <div className="admin-product-details">
+
+                                <h3 title={product.name}>
+                                    {product.name}
+                                </h3>
+
+                                <p className="admin-product-price">
+                                    ₹{Number(product.price || 0).toFixed(2)}
+                                </p>
+
+                                <div className="admin-product-info">
+                                    <span>Category</span>
+                                    <strong>{product.category || 'N/A'}</strong>
+                                </div>
+
+                                <div className="admin-product-info">
+                                    <span>Stock</span>
+                                    <strong>{product.stock ?? product.countInStock ?? 0}</strong>
+                                </div>
+
+                                {/* Edit and Delete */}
+                                <div className="admin-product-actions">
+
+                                    <Link
+                                        to={`/admin/edit-product/${product._id}`}
+                                        className="admin-edit-btn"
+                                    >
+                                        ✎ Edit
+                                    </Link>
+
+                                    <button
+                                        onClick={() => handleDelete(product._id)}
+                                        className="admin-delete-btn"
+                                    >
+                                        🗑 Delete
+                                    </button>
+
+                                </div>
+
+                            </div>
+                        </div>
+                    ))}
+
+                </div>
+            )}
+
         </div>
     );
 };
-
-const containerStyle = { maxWidth: '1200px', margin: '40px auto', padding: '30px', background: '#18181b', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)', color: '#fafafa' };
-const tableStyle = { width: '100%', borderCollapse: 'collapse' };
-const rowStyle = { borderBottom: '1px solid rgba(255,255,255,0.1)' };
-const thStyle = { padding: '15px', textAlign: 'left', color: '#a1a1aa', fontSize: '0.9rem' };
-const tdStyle = { padding: '15px', textAlign: 'left' };
-const editBtn = { background: '#3b82f6', color: '#fff', padding: '6px 12px', borderRadius: '4px', marginRight: '10px' };
-const deleteBtn = { background: '#ef4444', color: '#fff', padding: '6px 12px', borderRadius: '4px', border: 'none', cursor: 'pointer' };
 
 export default AdminProducts;

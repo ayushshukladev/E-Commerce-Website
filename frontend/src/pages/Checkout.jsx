@@ -31,13 +31,19 @@ const Checkout = () => {
         (state) => state.cartItem ?? state.cart ?? []
     );
 
-    const cartItems = Array.isArray(cartState)
-        ? cartState
-        : Array.isArray(cartState?.items)
-            ? cartState.items
-            : Array.isArray(cartState?.cartItems)
-                ? cartState.cartItems
-                : [];
+    const cartItems = useMemo(() => {
+        if (Array.isArray(cartState)) {
+            return cartState;
+        }
+
+        if (Array.isArray(cartState?.items)) {
+            return cartState.items;
+        }
+
+        return Array.isArray(cartState?.cartItems)
+            ? cartState.cartItems
+            : [];
+    }, [cartState]);
 
     const [address, setAddress] = useState({
         fullName: user?.name || "",
